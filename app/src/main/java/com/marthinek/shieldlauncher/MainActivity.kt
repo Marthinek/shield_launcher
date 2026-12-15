@@ -3,8 +3,14 @@ package com.marthinek.shieldlauncher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
+import android.graphics.LinearGradient
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.SystemClock
@@ -16,6 +22,48 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+
+private class LauncherBackground : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val w = b.width().toFloat()
+        val h = b.height().toFloat()
+        if (w <= 0f || h <= 0f) return
+
+        paint.shader = LinearGradient(
+            0f, 0f, w, h,
+            intArrayOf(Color.rgb(5, 13, 29), Color.rgb(10, 27, 49), Color.rgb(5, 15, 32)),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(b, paint)
+        paint.shader = null
+
+        drawWave(canvas, w, h, Color.argb(42, 0, 130, 255), h * 0.18f, h * 0.12f)
+        drawWave(canvas, w, h, Color.argb(30, 115, 65, 255), h * 0.82f, h * 0.10f)
+        drawWave(canvas, w, h, Color.argb(22, 0, 210, 220), h * 0.92f, h * 0.055f)
+    }
+
+    private fun drawWave(canvas: Canvas, width: Float, height: Float, color: Int, baseY: Float, amplitude: Float) {
+        val path = Path().apply {
+            moveTo(0f, baseY)
+            cubicTo(width * 0.22f, baseY - amplitude, width * 0.36f, baseY + amplitude, width * 0.58f, baseY - amplitude * 0.18f)
+            cubicTo(width * 0.76f, baseY - amplitude * 0.62f, width * 0.86f, baseY + amplitude * 0.78f, width, baseY - amplitude * 0.28f)
+        }
+        paint.color = color
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = height * 0.0025f
+        paint.strokeCap = Paint.Cap.ROUND
+        canvas.drawPath(path, paint)
+        paint.style = Paint.Style.FILL
+    }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Android")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
+}
 
 class MainActivity : Activity() {
     private var backPresses = 0
@@ -42,10 +90,7 @@ class MainActivity : Activity() {
             setPadding(dp(112), dp(48), dp(112), dp(48))
             clipChildren = false
             clipToPadding = false
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(10, 18, 31), Color.rgb(17, 34, 48), Color.rgb(10, 22, 34))
-            )
+            background = LauncherBackground()
         }
 
         val title = TextView(this).apply {
