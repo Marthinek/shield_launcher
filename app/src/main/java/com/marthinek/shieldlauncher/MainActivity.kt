@@ -92,16 +92,24 @@ class MainActivity : Activity() {
     }
 
     private fun launchTarget(target: AppTargets.Target) {
-        val packageName = target.packageName
-        if (packageName.isNullOrBlank()) {
-            Toast.makeText(this, "Aplikaci ${target.title} zatím nemáme nakonfigurovanou.", Toast.LENGTH_SHORT).show()
+        val launchIntent = packageManager.getLaunchIntentForPackage(target.packageName)
+        if (launchIntent == null) {
+            Toast.makeText(
+                this,
+                "Nepodařilo se najít spouštěcí obrazovku aplikace ${target.title}.",
+                Toast.LENGTH_LONG
+            ).show()
             return
         }
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-        if (launchIntent == null) {
-            Toast.makeText(this, "Aplikace ${target.title} není v zařízení nainstalovaná.", Toast.LENGTH_SHORT).show()
-        } else {
+
+        try {
             startActivity(launchIntent)
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                "Aplikaci ${target.title} se nepodařilo spustit: ${error.localizedMessage ?: "neznámá chyba"}",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
