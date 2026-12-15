@@ -2,9 +2,8 @@ package com.marthinek.shieldlauncher
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -20,7 +19,9 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.BaseAdapter
 import android.widget.ImageView
+import android.widget.ListView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -223,87 +224,174 @@ class MainActivity : Activity() {
         return super.onKeyDown(keyCode, event)
     }
 
-    private val stockLauncherPackage = "com.google.android.tvlauncher"
-
     private fun showServiceMenu() {
-        val stockDisabled = isStockLauncherDisabled()
-        val items = mutableListOf(
+        val items = arrayOf(
             "Nastavení Androidu",
-            if (stockDisabled) "Zapnout původní Google TV launcher" else "Vypnout původní Google TV launcher"
+            "Další aplikace",
+            "Výběr výchozí obrazovky",
+            "Zavřít"
         )
-        if (!stockDisabled) items.add("Spustit původní Google TV launcher")
-        items.add("Výběr výchozí obrazovky")
-        items.add("Zavřít")
 
         AlertDialog.Builder(this)
             .setTitle("Servisní nabídka")
-            .setItems(items.toTypedArray()) { _, which ->
-                when (items[which]) {
-                    "Nastavení Androidu" -> runCatching {
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> runCatching {
                         startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
                     }
-                    "Zapnout původní Google TV launcher",
-                    "Vypnout původní Google TV launcher" -> openStockLauncherSettings()
-                    "Spustit původní Google TV launcher" -> launchStockLauncher()
-                    "Výběr výchozí obrazovky" -> openHomeSettings()
+                    1 -> showInstalledApps()
+                    2 -> openHomeSettings()
                 }
             }
             .show()
     }
 
-    private fun isStockLauncherDisabled(): Boolean {
-        return try {
-            val state = packageManager.getApplicationEnabledSetting(stockLauncherPackage)
-            state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
-                state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
-                state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
-        } catch (_: Exception) {
-            false
-        }
-    }
+    private data class InstalledApp(
+        val label: String,
+        val packageName: String,
+        val activityName: String,
+        val icon: Drawable
+    )
 
-    private fun openStockLauncherSettings() {
-        val message = if (isStockLauncherDisabled()) {
-            "Na další obrazovce stiskněte Povolit, aby se původní Google TV launcher znovu zpřístupnil."
-        } else {
-            "Na další obrazovce stiskněte Zakázat, pokud chcete používat pouze Shield Launcher."
-        }
+    @Suppress("DEPRECATION")
+    private fun findInstalledApps(): List<InstalledApp> {
+        val appsByPackage = linkedMapOf<String, InstalledApp>()
 
-        AlertDialog.Builder(this)
-            .setTitle("Původní Google TV launcher")
-            .setMessage(message)
-            .setPositiveButton("Otevřít nastavení") { _, _ ->
-                val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:$stockLauncherPackage")
+        fun addActivities(intent: Intent) {
+            packageManager.queryIntentActivities(intent, 0).forEach { resolveInfo ->
+                val activityInfo = resolveInfo.activityInfo ?: return@forEach
+                val appPackage = activityInfo.packageName
+                if (appPackage == packageName || appPackage == "com.google.android.tvlauncher") {
+                    return@forEach
                 }
-                try {
-                    startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(
-                        this,
-                        "Nepodařilo se otevřít nastavení původního launcheru.",
-                        Toast.LENGTH_LONG
-                    ).show()
+
+                if (!appsByPackage.containsKey(appPackage)) {
                     runCatching {
-                        startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS))
+                        val appInfo = packageManager.getApplicationInfo(appPackage, 0)
+                        appsByPackage[appPackage] = InstalledApp(
+                            label = packageManager.getApplicationLabel(appInfo).toString(),
+                            packageName = appPackage,
+                            activityName = activityInfo.name,
+                            icon = packageManager.getApplicationIcon(appInfo)
+                        )
                     }
                 }
             }
-            .setNegativeButton("Zrušit", null)
-            .show()
+        }
+
+        addActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER))
+        addActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
+
+        // Google Play Store is important on SHIELD; include it even if its TV activity
+        // does not advertise the standard Leanback launcher category.
+        runCatching {
+            val playIntent = packageManager.getLaunchIntentForPackage("com.android.vending")
+            val resolved = playIntent?.let { packageManager.resolveActivity(it, 0) }
+            val activityInfo = resolved?.activityInfo
+            if (activityInfo != null && !appsByPackage.containsKey(activityInfo.packageName)) {
+                val appInfo = packageManager.getApplicationInfo(activityInfo.packageName, 0)
+                appsByPackage[activityInfo.packageName] = InstalledApp(
+                    label = "Google Play",
+                    packageName = activityInfo.packageName,
+                    activityName = activityInfo.name,
+                    icon = packageManager.getApplicationIcon(appInfo)
+                )
+            }
+        }
+
+        return appsByPackage.values.sortedBy { it.label.lowercase() }
     }
 
-    private fun launchStockLauncher() {
-        val intent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_HOME)
-            setPackage(stockLauncherPackage)
+    private fun showInstalledApps() {
+        val apps = findInstalledApps()
+        if (apps.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Další aplikace")
+                .setMessage("Nebyly nalezeny žádné další spustitelné aplikace.")
+                .setPositiveButton("Zavřít", null)
+                .show()
+            return
         }
+
+        val list = ListView(this).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
+            divider = android.graphics.drawable.ColorDrawable(Color.argb(35, 255, 255, 255))
+            dividerHeight = dp(1)
+            adapter = InstalledAppAdapter(apps)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Další aplikace")
+            .setView(list)
+            .setNegativeButton("Zavřít", null)
+            .create()
+
+        list.setOnItemClickListener { _, _, position, _ ->
+            dialog.dismiss()
+            launchInstalledApp(apps[position])
+        }
+        dialog.setOnShowListener {
+            list.requestFocus()
+            list.setSelection(0)
+        }
+        dialog.show()
+    }
+
+    private inner class InstalledAppAdapter(
+        private val apps: List<InstalledApp>
+    ) : BaseAdapter() {
+        override fun getCount(): Int = apps.size
+        override fun getItem(position: Int): InstalledApp = apps[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val app = getItem(position)
+            val row = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(20), dp(12), dp(20), dp(12))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(25, 43, 62))
+                    cornerRadius = dp(10).toFloat()
+                }
+            }
+
+            val icon = ImageView(this@MainActivity).apply {
+                setImageDrawable(app.icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            row.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+
+            val label = TextView(this@MainActivity).apply {
+                text = app.label
+                setTextColor(Color.WHITE)
+                textSize = 20f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(22), 0, 0, 0)
+                maxLines = 1
+            }
+            row.addView(label, LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            ))
+            return row
+        }
+    }
+
+    private fun launchInstalledApp(app: InstalledApp) {
         try {
+            val intent = Intent(Intent.ACTION_MAIN).apply {
+                component = ComponentName(app.packageName, app.activityName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             startActivity(intent)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             Toast.makeText(
                 this,
-                "Původní launcher není dostupný. Zkontrolujte, zda je povolený.",
+                "Aplikaci ${app.label} se nepodařilo spustit: ${error.localizedMessage ?: "neznámá chyba"}",
                 Toast.LENGTH_LONG
             ).show()
         }
