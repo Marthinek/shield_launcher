@@ -3,6 +3,13 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- Android 11+ package visibility: allow the launcher to discover its targets. -->
+    <queries>
+        <package android:name="com.vodafone.vtv.atv.cz" />
+        <package android:name="net.cme.voyo.cz.tvapp" />
+        <package android:name="com.google.android.youtube.tv" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:banner="@drawable/app_banner"
