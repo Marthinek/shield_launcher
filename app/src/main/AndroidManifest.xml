@@ -3,12 +3,20 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <!-- Android 11+ package visibility: allow the launcher to discover its targets. -->
+    <!-- Android 11+ package visibility for the app picker and pinned shortcuts. -->
     <queries>
         <package android:name="com.vodafone.vtv.atv.cz" />
         <package android:name="net.cme.voyo.cz.tvapp" />
         <package android:name="com.google.android.youtube.tv" />
-        <package android:name="com.google.android.tvlauncher" />
+        <package android:name="com.android.vending" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
