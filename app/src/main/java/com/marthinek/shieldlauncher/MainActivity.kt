@@ -316,8 +316,14 @@ class MainActivity : Activity() {
         val list = ListView(this).apply {
             isFocusable = true
             isFocusableInTouchMode = true
+            itemsCanFocus = false
+            isVerticalScrollBarEnabled = true
             divider = android.graphics.drawable.ColorDrawable(Color.argb(35, 255, 255, 255))
             dividerHeight = dp(1)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(500)
+            )
             adapter = InstalledAppAdapter(apps)
         }
 
@@ -351,11 +357,29 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(20), dp(12), dp(20), dp(12))
-                isFocusable = true
-                isFocusableInTouchMode = true
-                background = GradientDrawable().apply {
-                    setColor(Color.rgb(25, 43, 62))
-                    cornerRadius = dp(10).toFloat()
+                background = android.graphics.drawable.StateListDrawable().apply {
+                    addState(
+                        intArrayOf(android.R.attr.state_selected),
+                        GradientDrawable().apply {
+                            setColor(Color.rgb(47, 83, 112))
+                            cornerRadius = dp(10).toFloat()
+                            setStroke(dp(2), Color.WHITE)
+                        }
+                    )
+                    addState(
+                        intArrayOf(android.R.attr.state_activated),
+                        GradientDrawable().apply {
+                            setColor(Color.rgb(47, 83, 112))
+                            cornerRadius = dp(10).toFloat()
+                        }
+                    )
+                    addState(
+                        intArrayOf(),
+                        GradientDrawable().apply {
+                            setColor(Color.rgb(25, 43, 62))
+                            cornerRadius = dp(10).toFloat()
+                        }
+                    )
                 }
             }
 
