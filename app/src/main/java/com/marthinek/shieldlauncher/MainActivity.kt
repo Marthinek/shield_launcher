@@ -70,9 +70,9 @@ class MainActivity : Activity() {
         ))
 
         val designs = listOf(
-            CardDesign("V", "TELEVIZE", "Sledujte své\\noblíbené pořady", Color.rgb(229, 91, 48)),
-            CardDesign("1", "FILMY A SERIÁLY", "Filmy, seriály\\na premiéry", Color.rgb(72, 132, 224)),
-            CardDesign("▶", "VIDEA", "Videa a zábava\\npro každého", Color.rgb(239, 55, 66))
+            CardDesign(Color.rgb(229, 91, 48)),
+            CardDesign(Color.rgb(72, 132, 224)),
+            CardDesign(Color.rgb(239, 55, 66))
         )
 
         AppTargets.shortcuts.forEachIndexed { index, target ->
