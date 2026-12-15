@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -38,24 +39,14 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(76), dp(44), dp(76), dp(38))
+            setPadding(dp(112), dp(48), dp(112), dp(48))
+            clipChildren = false
+            clipToPadding = false
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(10, 18, 31), Color.rgb(17, 34, 48), Color.rgb(10, 22, 34))
             )
         }
-
-        val brand = TextView(this).apply {
-            text = "SHIELD  •  DOMŮ"
-            setTextColor(Color.rgb(112, 190, 190))
-            textSize = 14f
-            letterSpacing = 0.22f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            gravity = Gravity.CENTER
-        }
-        root.addView(brand, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(18) })
 
         val title = TextView(this).apply {
             text = "Co si chcete pustit?"
@@ -66,17 +57,7 @@ class MainActivity : Activity() {
         }
         root.addView(title, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(10) })
-
-        val subtitle = TextView(this).apply {
-            text = "Vyberte si svou oblíbenou zábavu"
-            setTextColor(Color.rgb(169, 185, 198))
-            textSize = 18f
-            gravity = Gravity.CENTER
-        }
-        root.addView(subtitle, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(48) })
+        ).apply { bottomMargin = dp(54) })
 
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -108,20 +89,14 @@ class MainActivity : Activity() {
                 setOnClickListener { launchTarget(target) }
             }
 
-            val symbol = TextView(this).apply {
-                text = design.symbol
-                setTextColor(Color.WHITE)
-                textSize = if (design.symbol == "▶") 48f else 54f
-                typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(design.accent)
-                }
-                gravity = Gravity.CENTER
+            val appIcon = ImageView(this).apply {
+                val icon = packageManager.getApplicationIcon(target.packageName)
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = target.title
             }
-            card.addView(symbol, LinearLayout.LayoutParams(dp(96), dp(96)).apply {
-                bottomMargin = dp(22)
+            card.addView(appIcon, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
+                bottomMargin = dp(28)
             })
 
             val name = TextView(this).apply {
@@ -136,19 +111,8 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(10) })
 
-            val description = TextView(this).apply {
-                text = design.description
-                setTextColor(Color.rgb(177, 193, 205))
-                textSize = 16f
-                gravity = Gravity.CENTER
-                maxLines = 2
-            }
-            card.addView(description, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
-
-            cards.addView(card, LinearLayout.LayoutParams(0, dp(260), 1f).apply {
-                if (index > 0) marginStart = dp(24)
+            cards.addView(card, LinearLayout.LayoutParams(0, dp(280), 1f).apply {
+                if (index > 0) marginStart = dp(28)
             })
 
             card.setOnFocusChangeListener { view, hasFocus ->
@@ -157,32 +121,17 @@ class MainActivity : Activity() {
                     design.accent,
                     hasFocus
                 )
-                view.scaleX = if (hasFocus) 1.055f else 1f
-                view.scaleY = if (hasFocus) 1.055f else 1f
+                view.scaleX = if (hasFocus) 1.025f else 1f
+                view.scaleY = if (hasFocus) 1.025f else 1f
                 view.elevation = dp(if (hasFocus) 14 else 2).toFloat()
             }
             if (index == 0) card.requestFocus()
         }
 
-        val footer = TextView(this).apply {
-            text = "Pro výběr použijte šipky na ovladači a potvrďte tlačítkem OK"
-            setTextColor(Color.rgb(132, 151, 167))
-            textSize = 14f
-            gravity = Gravity.CENTER
-        }
-        root.addView(footer, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(34) })
-
         return root
     }
 
-    private data class CardDesign(
-        val symbol: String,
-        val eyebrow: String,
-        val description: String,
-        val accent: Int
-    )
+    private data class CardDesign(val accent: Int)
 
     private fun cardBackground(color: Int, accent: Int, focused: Boolean) =
         GradientDrawable().apply {
