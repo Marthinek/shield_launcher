@@ -263,21 +263,34 @@ class MainActivity : Activity() {
     }
 
     private fun openStockLauncherSettings() {
-        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.parse("package:$stockLauncherPackage")
+        val message = if (isStockLauncherDisabled()) {
+            "Na další obrazovce stiskněte Povolit, aby se původní Google TV launcher znovu zpřístupnil."
+        } else {
+            "Na další obrazovce stiskněte Zakázat, pokud chcete používat pouze Shield Launcher."
         }
-        try {
-            startActivity(intent)
-        } catch (_: Exception) {
-            Toast.makeText(
-                this,
-                "Nepodařilo se otevřít nastavení původního launcheru.",
-                Toast.LENGTH_LONG
-            ).show()
-            runCatching {
-                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS))
+
+        AlertDialog.Builder(this)
+            .setTitle("Původní Google TV launcher")
+            .setMessage(message)
+            .setPositiveButton("Otevřít nastavení") { _, _ ->
+                val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$stockLauncherPackage")
+                }
+                try {
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this,
+                        "Nepodařilo se otevřít nastavení původního launcheru.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS))
+                    }
+                }
             }
-        }
+            .setNegativeButton("Zrušit", null)
+            .show()
     }
 
     private fun launchStockLauncher() {
