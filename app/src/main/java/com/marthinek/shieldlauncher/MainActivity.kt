@@ -3,6 +3,8 @@ package com.marthinek.shieldlauncher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -221,16 +223,77 @@ class MainActivity : Activity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    private val stockLauncherPackage = "com.google.android.tvlauncher"
+
     private fun showServiceMenu() {
+        val stockDisabled = isStockLauncherDisabled()
+        val items = mutableListOf(
+            "Nastavení Androidu",
+            if (stockDisabled) "Zapnout původní Google TV launcher" else "Vypnout původní Google TV launcher"
+        )
+        if (!stockDisabled) items.add("Spustit původní Google TV launcher")
+        items.add("Výběr výchozí obrazovky")
+        items.add("Zavřít")
+
         AlertDialog.Builder(this)
             .setTitle("Servisní nabídka")
-            .setItems(arrayOf("Nastavení Androidu", "Výběr výchozí obrazovky", "Zavřít")) { _, which ->
-                when (which) {
-                    0 -> runCatching { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
-                    1 -> openHomeSettings()
+            .setItems(items.toTypedArray()) { _, which ->
+                when (items[which]) {
+                    "Nastavení Androidu" -> runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                    }
+                    "Zapnout původní Google TV launcher",
+                    "Vypnout původní Google TV launcher" -> openStockLauncherSettings()
+                    "Spustit původní Google TV launcher" -> launchStockLauncher()
+                    "Výběr výchozí obrazovky" -> openHomeSettings()
                 }
             }
             .show()
+    }
+
+    private fun isStockLauncherDisabled(): Boolean {
+        return try {
+            val state = packageManager.getApplicationEnabledSetting(stockLauncherPackage)
+            state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
+                state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
+                state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openStockLauncherSettings() {
+        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:$stockLauncherPackage")
+        }
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                this,
+                "Nepodařilo se otevřít nastavení původního launcheru.",
+                Toast.LENGTH_LONG
+            ).show()
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS))
+            }
+        }
+    }
+
+    private fun launchStockLauncher() {
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            setPackage(stockLauncherPackage)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                this,
+                "Původní launcher není dostupný. Zkontrolujte, zda je povolený.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun openHomeSettings() {
