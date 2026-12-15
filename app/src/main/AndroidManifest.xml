@@ -8,6 +8,7 @@
         <package android:name="com.vodafone.vtv.atv.cz" />
         <package android:name="net.cme.voyo.cz.tvapp" />
         <package android:name="com.google.android.youtube.tv" />
+        <package android:name="com.google.android.tvlauncher" />
     </queries>
 
     <application
