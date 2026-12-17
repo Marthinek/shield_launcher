@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ResolveInfo
+import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -249,6 +251,8 @@ class MainActivity : Activity() {
         val items = arrayOf(
             "Nastavení Androidu",
             "Další aplikace",
+            "Zpět na původní Xiaomi obrazovku",
+            "Informace o Shield Launcheru",
             "Výběr výchozí obrazovky",
             "Zavřít"
         )
@@ -261,9 +265,83 @@ class MainActivity : Activity() {
                         startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
                     }
                     1 -> showInstalledApps()
-                    2 -> openHomeSettings()
+                    2 -> returnToOriginalHome()
+                    3 -> showAppInfoHelp()
+                    4 -> openHomeSettings()
                 }
             }
+            .show()
+    }
+
+    /**
+     * Opens the device's existing Home activity without force-stopping this app.
+     * This keeps BOOT_COMPLETED delivery enabled for the next power-on.
+     */
+    @Suppress("DEPRECATION")
+    private fun returnToOriginalHome() {
+        val homeActivities = mutableListOf<ResolveInfo>()
+        val preferredHome = packageManager.getHomeActivities(homeActivities)
+
+        val target = preferredHome?.takeIf { it.packageName != packageName }
+            ?: homeActivities
+                .filter { it.activityInfo?.packageName != packageName }
+                .maxWithOrNull(
+                    compareBy<ResolveInfo> { it.priority }
+                        .thenBy { it.preferredOrder }
+                        .thenBy { it.isDefault }
+                )
+                ?.activityInfo
+                ?.let { ComponentName(it.packageName, it.name) }
+
+        if (target == null) {
+            Toast.makeText(
+                this,
+                "Nepodařilo se najít původní domovskou obrazovku.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        try {
+            val intent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                component = target
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                "Původní obrazovku se nepodařilo otevřít: ${error.localizedMessage ?: "neznámá chyba"}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun showAppInfoHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Informace o Shield Launcheru")
+            .setMessage(
+                "Zde můžeš otevřít systémové informace o aplikaci. " +
+                    "Pozor: volba Vynutit zastavení aplikaci označí jako zastavenou a " +
+                    "automatické spuštění po restartu nemusí fungovat, dokud ji znovu ručně nespustíš. " +
+                    "Pro běžný návrat do Xiaomi použij předchozí položku."
+            )
+            .setPositiveButton("Otevřít informace") { _, _ ->
+                try {
+                    val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this,
+                        "Informace o aplikaci nejsou dostupné.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            .setNegativeButton("Zpět", null)
             .show()
     }
 
