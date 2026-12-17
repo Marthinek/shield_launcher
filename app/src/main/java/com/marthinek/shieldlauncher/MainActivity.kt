@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.graphics.Canvas
@@ -279,19 +280,21 @@ class MainActivity : Activity() {
      */
     @Suppress("DEPRECATION")
     private fun returnToOriginalHome() {
-        val homeActivities = mutableListOf<ResolveInfo>()
-        val preferredHome = packageManager.getHomeActivities(homeActivities)
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val homeActivities = packageManager.queryIntentActivities(
+            homeIntent,
+            PackageManager.MATCH_DEFAULT_ONLY
+        )
 
-        val target = preferredHome?.takeIf { it.packageName != packageName }
-            ?: homeActivities
-                .filter { it.activityInfo?.packageName != packageName }
-                .maxWithOrNull(
-                    compareBy<ResolveInfo> { it.priority }
-                        .thenBy { it.preferredOrder }
-                        .thenBy { it.isDefault }
-                )
-                ?.activityInfo
-                ?.let { ComponentName(it.packageName, it.name) }
+        val target = homeActivities
+            .filter { it.activityInfo?.packageName != packageName }
+            .maxWithOrNull(
+                compareBy<ResolveInfo> { it.priority }
+                    .thenBy { it.preferredOrder }
+                    .thenBy { it.isDefault }
+            )
+            ?.activityInfo
+            ?.let { ComponentName(it.packageName, it.name) }
 
         if (target == null) {
             Toast.makeText(
