@@ -137,11 +137,32 @@ class MainActivity : Activity() {
                 setOnClickListener { launchTarget(target) }
             }
 
-            val appIcon = ImageView(this).apply {
-                val icon = packageManager.getApplicationIcon(target.packageName)
-                setImageDrawable(icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = target.title
+            // A service may not be installed on every Android TV device.
+            // Never let a missing shortcut icon crash the entire launcher.
+            val appIcon: View = try {
+                ImageView(this).apply {
+                    setImageDrawable(packageManager.getApplicationIcon(target.packageName))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = target.title
+                }
+            } catch (_: Exception) {
+                TextView(this).apply {
+                    text = when (target.packageName) {
+                        "com.vodafone.vtv.atv.cz" -> "V"
+                        "net.cme.voyo.cz.tvapp" -> "1"
+                        "com.google.android.youtube.tv" -> "▶"
+                        else -> target.title.take(1)
+                    }
+                    setTextColor(Color.WHITE)
+                    textSize = 48f
+                    typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(design.accent)
+                    }
+                    contentDescription = target.title
+                }
             }
             card.addView(appIcon, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
                 bottomMargin = dp(28)
