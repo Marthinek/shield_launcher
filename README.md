@@ -104,6 +104,71 @@ app/build/outputs/apk/debug/app-debug.apk
 
 GitHub Actions also builds the debug APK on pushes and pull requests.
 
+## Download releases
+
+Published versions are available on the GitHub **Releases** page. Each release contains:
+
+- a signed installable APK (`Shield-Launcher-vX.Y.Z.apk`);
+- a SHA-256 checksum file for verifying the download.
+
+Normal pushes to `main` create CI build artifacts. A public release is created when a version tag such as `v0.1.1` is pushed.
+
+### One-time release signing setup
+
+Release APKs must always use the same private signing key so Android can install future versions as updates. The keystore must never be committed to this repository.
+
+Create a dedicated release keystore on a trusted computer and keep a secure backup:
+
+```bash
+keytool -genkeypair -v \
+  -keystore shield-launcher-release.jks \
+  -alias shieldlauncher \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Create a Base64 copy for the GitHub Actions secret:
+
+```bash
+base64 -w 0 shield-launcher-release.jks > shield-launcher-release.jks.base64
+```
+
+In the repository, open **Settings → Secrets and variables → Actions → New repository secret** and add these four secrets:
+
+| Secret name | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Contents of `shield-launcher-release.jks.base64` |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | `shieldlauncher` |
+| `ANDROID_KEY_PASSWORD` | Key password |
+
+Alternatively, with GitHub CLI:
+
+```bash
+gh secret set ANDROID_KEYSTORE_BASE64 < shield-launcher-release.jks.base64
+gh secret set ANDROID_KEYSTORE_PASSWORD
+gh secret set ANDROID_KEY_ALIAS --body shieldlauncher
+gh secret set ANDROID_KEY_PASSWORD
+```
+
+Delete the temporary Base64 file after uploading it and keep the original `.jks` file backed up securely. Anyone who loses the release key will not be able to publish compatible updates to existing installations.
+
+### Publish a new version
+
+1. Update `versionCode` (increase it) and `versionName` in `app/build.gradle.kts`.
+2. Commit and push the changes to `main`.
+3. Create and push a matching version tag. For version 0.1.1:
+
+```bash
+git switch main
+git pull --ff-only
+git tag -a v0.1.1 -m "Shield Launcher v0.1.1"
+git push origin v0.1.1
+```
+
+The **Android Release** workflow checks that the tag matches `versionName`, builds a signed release APK, calculates its SHA-256 checksum and publishes both files on the GitHub Releases page.
+
+**Note for existing test installations:** If the app was previously installed from a locally built debug APK, the first APK signed with the new release key will not install as an in-place update. Uninstall the debug build once, install the signed release APK, and open the launcher once. After that, subsequent releases signed with the same keystore install as normal updates.
+
 ## Project details
 
 - Application ID: `com.marthinek.shieldlauncher`
