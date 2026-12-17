@@ -9,3 +9,8 @@ local.properties
 .cxx/
 *.apk
 *.aab
+
+# Never commit Android signing material
+*.jks
+*.keystore
+*.base64
